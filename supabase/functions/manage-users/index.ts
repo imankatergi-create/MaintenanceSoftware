@@ -123,6 +123,129 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    if (action === "update-password") {
+      if (!email || !password) {
+        return new Response(
+          JSON.stringify({ error: "Missing email or password" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      // Find auth user by email
+      const { data: listData, error: listError } = await supabase.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+
+      if (listError) {
+        return new Response(
+          JSON.stringify({ error: listError.message }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const authUser = listData.users.find(
+        (u: any) => u.email?.toLowerCase() === email.toLowerCase(),
+      );
+
+      if (!authUser) {
+        return new Response(
+          JSON.stringify({ error: `No auth account found for ${email}` }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const { error: updateError } = await supabase.auth.admin.updateUserById(
+        authUser.id,
+        { password },
+      );
+
+      if (updateError) {
+        return new Response(
+          JSON.stringify({ error: updateError.message }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      // Also update the users table
+      await supabase
+        .from("users")
+        .update({ must_change_password: true, temp_password: password })
+        .eq("auth_id", authUser.id);
+
+      return new Response(
+        JSON.stringify({ success: true, email }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (action === "create-user-with-password") {
+      if (!email || !password || !name) {
+        return new Response(
+          JSON.stringify({ error: "Missing required fields: email, password, name" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { name, role, scope },
+      });
+
+      if (authError) {
+        // If user already exists, try updating password instead
+        if (authError.message.includes("already") || authError.message.includes("registered")) {
+          const { data: listData } = await supabase.auth.admin.listUsers({
+            page: 1,
+            perPage: 1000,
+          });
+          const existing = listData?.users.find(
+            (u: any) => u.email?.toLowerCase() === email.toLowerCase(),
+          );
+          if (existing) {
+            const { error: updErr } = await supabase.auth.admin.updateUserById(
+              existing.id,
+              { password },
+            );
+            if (updErr) {
+              return new Response(
+                JSON.stringify({ error: updErr.message }),
+                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+              );
+            }
+            await supabase
+              .from("users")
+              .update({ auth_id: existing.id, must_change_password: true, temp_password: password })
+              .eq("email", email);
+            return new Response(
+              JSON.stringify({ success: true, email, updated: true }),
+              { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+            );
+          }
+        }
+        return new Response(
+          JSON.stringify({ error: authError.message }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+
+      await supabase
+        .from("users")
+        .update({
+          auth_id: authData.user.id,
+          must_change_password: true,
+          temp_password: password,
+        })
+        .eq("email", email);
+
+      return new Response(
+        JSON.stringify({ success: true, email, authId: authData.user.id }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     return new Response(
       JSON.stringify({ error: "Unknown action" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },

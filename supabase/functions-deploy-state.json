@@ -1,0 +1,13 @@
+{
+  "projectId": "70405307",
+  "functions": {
+    "manage-users": {
+      "hasChanged": false,
+      "hash": "00b54e58db1c1ecee95f61d7594deb9fd3b63e1731f029341f9933e79323078b"
+    },
+    "send-email": {
+      "hasChanged": false,
+      "hash": "3901a7b6e124555c9e722be820d7fdf9269d819e5c213e78037653b3f079cda7"
+    }
+  }
+}
