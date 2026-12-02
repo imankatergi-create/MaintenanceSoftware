@@ -2526,14 +2526,6 @@ VIEWS.pm = async function () {
   let filteredPMWO = myPMWO.slice();
   if (PMDEPTF) filteredPMWO = filteredPMWO.filter(p => { const e = EQMAP[p.eq_id]; return e && e.dept === PMDEPTF; });
   if (PMCATF) filteredPMWO = filteredPMWO.filter(p => { const e = EQMAP[p.eq_id]; return e && e.cat === PMCATF; });
-  if (PMFREQF === '__none__') {
-    const eqWithPM = new Set(PM_PLANS.filter(p => p.active).map(p => p.eq_id));
-    filteredVisEq = filteredVisEq.filter(e => !eqWithPM.has(e.id));
-    filteredPlans = [];
-  } else if (PMFREQF) {
-    filteredPMWO = filteredPMWO.filter(p => p.freq === PMFREQF);
-    filteredPlans = filteredPlans.filter(p => p.freq === PMFREQF);
-  }
   if (PMSEARCH) {
     const q = PMSEARCH.toLowerCase();
     filteredPMWO = filteredPMWO.filter(p => {
@@ -2541,7 +2533,7 @@ VIEWS.pm = async function () {
       return (p.title || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q) || (e && (e.tag || '').toLowerCase().includes(q)) || (e && (e.name || '').toLowerCase().includes(q)) || (p.freq || '').toLowerCase().includes(q) || (p.technician || '').toLowerCase().includes(q);
     });
   }
-  const filteredVisEq = visEq.filter(e => (!PMDEPTF || e.dept === PMDEPTF) && (!PMCATF || e.cat === PMCATF));
+  let filteredVisEq = visEq.filter(e => (!PMDEPTF || e.dept === PMDEPTF) && (!PMCATF || e.cat === PMCATF));
   let filteredPlans = PM_PLANS.filter(p => p.active && isMyPlan(p) && (!PMDEPTF || (() => { const e = EQMAP[p.eq_id]; return e && e.dept === PMDEPTF; })()) && (!PMCATF || (() => { const e = EQMAP[p.eq_id]; return e && e.cat === PMCATF; })()) && (!PMFREQF || PMFREQF === '__none__' || p.freq === PMFREQF));
   if (PMSEARCH) {
     const q = PMSEARCH.toLowerCase();
@@ -2549,6 +2541,14 @@ VIEWS.pm = async function () {
       const e = EQMAP[p.eq_id];
       return (p.name || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q) || (e && (e.tag || '').toLowerCase().includes(q)) || (e && (e.name || '').toLowerCase().includes(q)) || (p.freq || '').toLowerCase().includes(q);
     });
+  }
+  if (PMFREQF === '__none__') {
+    const eqWithPM = new Set(PM_PLANS.filter(p => p.active).map(p => p.eq_id));
+    filteredVisEq = filteredVisEq.filter(e => !eqWithPM.has(e.id));
+    filteredPlans = [];
+  } else if (PMFREQF) {
+    filteredPMWO = filteredPMWO.filter(p => p.freq === PMFREQF);
+    filteredPlans = filteredPlans.filter(p => p.freq === PMFREQF);
   }
   const complianceByDept = (() => {
     const depts = [...new Set(filteredVisEq.map(e => e.dept).filter(Boolean))].sort();
